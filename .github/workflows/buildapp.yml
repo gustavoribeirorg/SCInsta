@@ -47,7 +47,7 @@ jobs:
               with:
                 repository: theos/theos
                 ref: master
-                path: ${{ github.workspace }}/theos
+                path: theos
                 submodules: recursive
 
             # theos/logos master (777925d, theos/logos#114) rewrote %orig handling: it now
