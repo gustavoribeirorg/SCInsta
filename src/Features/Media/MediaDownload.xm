@@ -109,6 +109,10 @@ static void initDownloaders () {
 
 // Instagram 459's feed video cell is the Swift class
 // _TtC21IGModernFeedVideoCell21IGModernFeedVideoCell.
+@interface _TtC21IGModernFeedVideoCell21IGModernFeedVideoCell : UIView
+- (id)mediaCellFeedItem;
+@end
+
 %hook _TtC21IGModernFeedVideoCell21IGModernFeedVideoCell
 - (void)didMoveToSuperview {
     %orig;
