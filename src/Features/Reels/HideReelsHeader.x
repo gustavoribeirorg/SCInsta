@@ -14,6 +14,9 @@
 
 // Instagram 459 moved the reels navigation bar into the
 // IG-SundialViewerNavigationBarSwift module.
+@interface _TtC33IGSundialViewerNavigationBarSwift28IGSundialViewerNavigationBar : UIView
+@end
+
 %hook _TtC33IGSundialViewerNavigationBarSwift28IGSundialViewerNavigationBar
 - (void)didMoveToWindow {
     %orig;
