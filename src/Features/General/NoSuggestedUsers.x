@@ -35,7 +35,8 @@
         BOOL shouldHide = NO;
 
         if ([SCIUtils getBoolPref:@"no_suggested_users"]) {
-            if ([obj isKindOfClass:%c(IGProfileChainingModel)]) {
+            NSString *className = NSStringFromClass([obj class]);
+            if ([obj isKindOfClass:%c(IGProfileChainingModel)] || [className containsString:@"ProfileChaining"]) {
                 NSLog(@"[SCInsta] Hiding suggested users: profile header");
 
                 shouldHide = YES;

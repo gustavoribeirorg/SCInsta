@@ -93,6 +93,14 @@ BOOL dmVisualMsgsViewedButtonEnabled = false;
 }
 %end
 
+// TestFlight's beta update nag appears once after installing a new build.
+%hook IGTestFlightUpdateNagController
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    [self dismissViewControllerAnimated:NO completion:nil];
+}
+%end
+
 %hook IGDSLauncherConfig
 - (_Bool)isLiquidGlassInAppNotificationEnabled {
     return [SCIUtils liquidGlassEnabledBool:%orig];
@@ -396,12 +404,20 @@ shouldPersistLastBugReportId:(id)arg6
         }
 
         // Hide notes tray
-        else if ([obj isKindOfClass:%c(IGDirectNotesTrayRowViewModel)]) {
+        else if ([obj isKindOfClass:%c(IGDirectNotesTrayRowViewModel)] ||
+                 [NSStringFromClass([obj class]) containsString:@"DirectNotesTrayRowViewModel"]) {
             if ([SCIUtils getBoolPref:@"hide_notes_tray"]) {
                 NSLog(@"[SCInsta] Hiding notes tray");
 
                 shouldHide = YES;
             }
+        }
+
+        // QuickSnaps (Instants) in the inbox use their own row view models.
+        if ([SCIUtils getBoolPref:@"disable_instants_creation"] &&
+            [NSStringFromClass([obj class]) containsString:@"QuickSnap"]) {
+            NSLog(@"[SCInsta] Hiding QuickSnap item in inbox");
+            shouldHide = YES;
         }
 
         // Populate new objs array
@@ -423,6 +439,14 @@ shouldPersistLastBugReportId:(id)arg6
 
     for (id obj in originalObjs) {
         BOOL shouldHide = NO;
+
+        // Instagram 459 represents search history with dedicated recent-search
+        // view models, instead of only using IGRecentSearchStore.
+        if ([SCIUtils getBoolPref:@"no_recent_searches"] &&
+            [NSStringFromClass([obj class]) containsString:@"RecentSearch"]) {
+            NSLog(@"[SCInsta] Hiding recent searches");
+            shouldHide = YES;
+        }
 
         // Meta AI
         if ([SCIUtils getBoolPref:@"hide_meta_ai"]) {
