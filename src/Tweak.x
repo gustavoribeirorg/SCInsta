@@ -97,7 +97,7 @@ BOOL dmVisualMsgsViewedButtonEnabled = false;
 %hook IGTestFlightUpdateNagController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    [self dismissViewControllerAnimated:NO completion:nil];
+    [(UIViewController *)self dismissViewControllerAnimated:NO completion:nil];
 }
 %end
 
