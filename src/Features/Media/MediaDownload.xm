@@ -111,6 +111,7 @@ static void initDownloaders () {
 // _TtC21IGModernFeedVideoCell21IGModernFeedVideoCell.
 @interface _TtC21IGModernFeedVideoCell21IGModernFeedVideoCell : UIView
 - (id)mediaCellFeedItem;
+- (void)addLongPressGestureRecognizer;
 @end
 
 %hook _TtC21IGModernFeedVideoCell21IGModernFeedVideoCell
