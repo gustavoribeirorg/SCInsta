@@ -93,8 +93,8 @@ BOOL dmVisualMsgsViewedButtonEnabled = false;
 }
 %end
 
-// TestFlight's beta update nag appears once after installing a new build.
-%hook IGTestFlightUpdateNagController
+// TestFlight update prompt shown when a newer Instagram Beta build is available.
+%hook _TtC29IGCoreRootTestFlightNagPlugin35TestFlightUpdateNudgeViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
     [(UIViewController *)self dismissViewControllerAnimated:NO completion:nil];
@@ -353,8 +353,9 @@ shouldPersistLastBugReportId:(id)arg6
 }
 %end
 
-// Direct suggested chats (inbox view)
-%hook IGDirectInboxListAdapterDataSource
+// Direct suggested chats and tray rows (inbox view). Instagram 459 implements
+// this datasource as a Swift class with a mangled Objective-C runtime name.
+%hook _TtC34IGDirectInboxListAdapterDataSource34IGDirectInboxListAdapterDataSource
 - (id)objectsForListAdapter:(id)arg1 {
     NSArray *originalObjs = %orig();
     NSMutableArray *filteredObjs = [NSMutableArray arrayWithCapacity:[originalObjs count]];
@@ -404,8 +405,7 @@ shouldPersistLastBugReportId:(id)arg6
         }
 
         // Hide notes tray
-        else if ([obj isKindOfClass:%c(IGDirectNotesTrayRowViewModel)] ||
-                 [NSStringFromClass([obj class]) containsString:@"DirectNotesTrayRowViewModel"]) {
+        else if ([NSStringFromClass([obj class]) containsString:@"NotesTray"]) {
             if ([SCIUtils getBoolPref:@"hide_notes_tray"]) {
                 NSLog(@"[SCInsta] Hiding notes tray");
 
@@ -428,6 +428,17 @@ shouldPersistLastBugReportId:(id)arg6
     }
 
     return [filteredObjs copy];
+}
+%end
+
+// QuickSnap avatars are embedded in direct thread cells, outside the inbox
+// list datasource's row models.
+%hook _TtC25IGDirectInboxThreadCellUI32IGDirectInboxQuickSnapAvatarView
+- (void)setHidden:(BOOL)hidden {
+    if ([SCIUtils getBoolPref:@"disable_instants_creation"]) {
+        hidden = YES;
+    }
+    %orig(hidden);
 }
 %end
 
