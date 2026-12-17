@@ -94,6 +94,9 @@ BOOL dmVisualMsgsViewedButtonEnabled = false;
 %end
 
 // TestFlight update prompt shown when a newer Instagram Beta build is available.
+@interface _TtC29IGCoreRootTestFlightNagPlugin35TestFlightUpdateNudgeViewController : UIViewController
+@end
+
 %hook _TtC29IGCoreRootTestFlightNagPlugin35TestFlightUpdateNudgeViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
@@ -357,6 +360,9 @@ shouldPersistLastBugReportId:(id)arg6
 
 // Direct suggested chats and tray rows (inbox view). Instagram 459 implements
 // this datasource as a Swift class with a mangled Objective-C runtime name.
+@interface _TtC34IGDirectInboxListAdapterDataSource34IGDirectInboxListAdapterDataSource : NSObject
+@end
+
 %hook _TtC34IGDirectInboxListAdapterDataSource34IGDirectInboxListAdapterDataSource
 - (id)objectsForListAdapter:(id)arg1 {
     NSArray *originalObjs = %orig();
