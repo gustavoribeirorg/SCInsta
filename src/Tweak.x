@@ -13,7 +13,7 @@
 ///////////////////////////////////////////////////////////
 
 // * Tweak version *
-NSString *SCIVersionString = @"v1.1.1";
+NSString *SCIVersionString = @"v1.1.2";
 
 // Variables that work across features
 BOOL dmVisualMsgsViewedButtonEnabled = false;
@@ -94,9 +94,14 @@ BOOL dmVisualMsgsViewedButtonEnabled = false;
 %end
 
 // TestFlight update prompt shown when a newer Instagram Beta build is available.
+@interface _TtC29IGCoreRootTestFlightNagPlugin35TestFlightUpdateNudgeViewController : UIViewController
+@end
+
 %hook _TtC29IGCoreRootTestFlightNagPlugin35TestFlightUpdateNudgeViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
+    NSLog(@"[SCInstaTrace] TestFlight nudge hook hit class=%@; dismissing",
+          NSStringFromClass([self class]));
     [(UIViewController *)self dismissViewControllerAnimated:NO completion:nil];
 }
 %end
@@ -355,13 +360,25 @@ shouldPersistLastBugReportId:(id)arg6
 
 // Direct suggested chats and tray rows (inbox view). Instagram 459 implements
 // this datasource as a Swift class with a mangled Objective-C runtime name.
+@interface _TtC34IGDirectInboxListAdapterDataSource34IGDirectInboxListAdapterDataSource : NSObject
+@end
+
 %hook _TtC34IGDirectInboxListAdapterDataSource34IGDirectInboxListAdapterDataSource
 - (id)objectsForListAdapter:(id)arg1 {
     NSArray *originalObjs = %orig();
     NSMutableArray *filteredObjs = [NSMutableArray arrayWithCapacity:[originalObjs count]];
 
+    NSLog(@"[SCInstaTrace] inbox datasource hook hit class=%@ rows=%lu hide_notes_tray=%d disable_instants_creation=%d",
+          NSStringFromClass([self class]), (unsigned long)[originalObjs count],
+          [SCIUtils getBoolPref:@"hide_notes_tray"],
+          [SCIUtils getBoolPref:@"disable_instants_creation"]);
+
+    NSUInteger rowIndex = 0;
     for (id obj in originalObjs) {
         BOOL shouldHide = NO;
+        NSString *objClassName = NSStringFromClass([obj class]);
+        NSLog(@"[SCInstaTrace] inbox row[%lu] class=%@",
+              (unsigned long)rowIndex++, objClassName);
 
         // Section header
         if ([obj isKindOfClass:%c(IGDirectInboxHeaderCellViewModel)]) {
@@ -405,7 +422,7 @@ shouldPersistLastBugReportId:(id)arg6
         }
 
         // Hide notes tray
-        else if ([NSStringFromClass([obj class]) containsString:@"NotesTray"]) {
+        else if ([objClassName containsString:@"NotesTray"]) {
             if ([SCIUtils getBoolPref:@"hide_notes_tray"]) {
                 NSLog(@"[SCInsta] Hiding notes tray");
 
@@ -415,7 +432,7 @@ shouldPersistLastBugReportId:(id)arg6
 
         // QuickSnaps (Instants) in the inbox use their own row view models.
         if ([SCIUtils getBoolPref:@"disable_instants_creation"] &&
-            [NSStringFromClass([obj class]) containsString:@"QuickSnap"]) {
+            [objClassName containsString:@"QuickSnap"]) {
             NSLog(@"[SCInsta] Hiding QuickSnap item in inbox");
             shouldHide = YES;
         }
@@ -436,6 +453,7 @@ shouldPersistLastBugReportId:(id)arg6
 %hook _TtC25IGDirectInboxThreadCellUI32IGDirectInboxQuickSnapAvatarView
 - (void)setHidden:(BOOL)hidden {
     if ([SCIUtils getBoolPref:@"disable_instants_creation"]) {
+        NSLog(@"[SCInstaTrace] QuickSnap avatar hook hit requestedHidden=%d; forcing hidden", hidden);
         hidden = YES;
     }
     %orig(hidden);

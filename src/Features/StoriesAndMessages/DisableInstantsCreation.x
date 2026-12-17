@@ -45,6 +45,28 @@
 // }
 %end
 
+// Instagram 459 also renders the DM QuickSnap entry as a dedicated Swift
+// corner-stack view, outside the inbox datasource rows.
+@interface _TtC26IGQuickSnapCornerStackView26IGQuickSnapCornerStackView : UIView
+@end
+
+%hook _TtC26IGQuickSnapCornerStackView26IGQuickSnapCornerStackView
+- (void)didMoveToWindow {
+    %orig;
+    if ([SCIUtils getBoolPref:@"disable_instants_creation"]) {
+        NSLog(@"[SCInsta] Hiding QuickSnap corner stack view");
+        self.hidden = YES;
+    }
+}
+
+- (void)setHidden:(BOOL)hidden {
+    if ([SCIUtils getBoolPref:@"disable_instants_creation"]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+%end
+
 // %hook IGDirectNotesTrayRowCell
 // - (_Bool)isQuicksnapPeekVisible {
 //     return true;
