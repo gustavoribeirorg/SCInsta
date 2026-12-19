@@ -151,8 +151,6 @@
 @end
 
 @interface IGSundialViewerVideoCell : UIView
-@property(readonly, nonatomic) IGMedia *video;
-
 - (void)addLongPressGestureRecognizer; // new
 @end
 

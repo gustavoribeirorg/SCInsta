@@ -1,6 +1,8 @@
 #import "../../InstagramHeaders.h"
 #import "../../Utils.h"
 #import "../../Downloader/Download.h"
+#import <objc/runtime.h>
+#import <objc/message.h>
 
 static SCIDownloadDelegate *imageDownloadDelegate;
 static SCIDownloadDelegate *videoDownloadDelegate;
@@ -215,8 +217,37 @@ static void initDownloaders () {
 }
 %new - (void)handleLongPress:(UILongPressGestureRecognizer *)sender {
     if (sender.state != UIGestureRecognizerStateBegan) return;
-    
-    NSURL *videoUrl = [SCIUtils getVideoUrlForMedia:self.video];
+
+    // Reels 459 exposes the URL provider through:
+    // IGSundialViewerVideoCell.videoView.videoView.videoURLProvider
+    id playbackView = nil;
+    SEL videoViewSelector = NSSelectorFromString(@"videoView");
+    if ([self respondsToSelector:videoViewSelector]) {
+        playbackView = ((id (*)(id, SEL))objc_msgSend)(self, videoViewSelector);
+    }
+
+    id instagramVideoView = nil;
+    if ([playbackView respondsToSelector:videoViewSelector]) {
+        instagramVideoView = ((id (*)(id, SEL))objc_msgSend)(playbackView, videoViewSelector);
+    }
+
+    id urlProvider = nil;
+    SEL providerSelector = NSSelectorFromString(@"videoURLProvider");
+    if ([instagramVideoView respondsToSelector:providerSelector]) {
+        urlProvider = ((id (*)(id, SEL))objc_msgSend)(instagramVideoView, providerSelector);
+    }
+
+    NSURL *videoUrl = nil;
+    SEL networkURLSelector = NSSelectorFromString(@"videoURLForCurrentNetworkConditions");
+    if ([urlProvider respondsToSelector:networkURLSelector]) {
+        videoUrl = ((id (*)(id, SEL))objc_msgSend)(urlProvider, networkURLSelector);
+    }
+
+    if (!videoUrl && [urlProvider respondsToSelector:@selector(allVideoURLs)]) {
+        NSSet<NSURL *> *videoURLs = ((id (*)(id, SEL))objc_msgSend)(urlProvider, @selector(allVideoURLs));
+        videoUrl = videoURLs.anyObject;
+    }
+
     if (!videoUrl) {
         [SCIUtils showErrorHUDWithDescription:@"Could not extract video url from reel"];
 

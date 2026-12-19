@@ -341,6 +341,18 @@
 }
 %end
 
+// Floating Muse entry point shown over search results in Instagram 459.
+%hook _TtC30IGSearchSerpFloatingComposerUI23IGSearchSerpMuseFabView
+- (void)didMoveToSuperview {
+    %orig;
+
+    if ([SCIUtils getBoolPref:@"hide_meta_ai"]) {
+        NSLog(@"[SCInsta] Hiding search Muse floating button");
+        [(UIView *)self removeFromSuperview];
+    }
+}
+%end
+
 /////////////////////////////////////////////////////////////////////////////
 
 // Reels/Sundial

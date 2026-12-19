@@ -2,6 +2,7 @@
 #import "InstagramHeaders.h"
 #import "Tweak.h"
 #import "Utils.h"
+#import <os/log.h>
 
 ///////////////////////////////////////////////////////////
 
@@ -13,7 +14,7 @@
 ///////////////////////////////////////////////////////////
 
 // * Tweak version *
-NSString *SCIVersionString = @"v1.1.2";
+NSString *SCIVersionString = @"v1.1.3";
 
 // Variables that work across features
 BOOL dmVisualMsgsViewedButtonEnabled = false;
@@ -468,14 +469,6 @@ shouldPersistLastBugReportId:(id)arg6
 
     for (id obj in originalObjs) {
         BOOL shouldHide = NO;
-
-        // Instagram 459 represents search history with dedicated recent-search
-        // view models, instead of only using IGRecentSearchStore.
-        if ([SCIUtils getBoolPref:@"no_recent_searches"] &&
-            [NSStringFromClass([obj class]) containsString:@"RecentSearch"]) {
-            NSLog(@"[SCInsta] Hiding recent searches");
-            shouldHide = YES;
-        }
 
         // Meta AI
         if ([SCIUtils getBoolPref:@"hide_meta_ai"]) {

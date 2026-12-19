@@ -4,7 +4,7 @@
 static BOOL SCITraceClassNameMatches(NSString *className) {
     return [className containsString:@"TestFlight"]
         || [className containsString:@"UpdateNudge"]
-        || [className containsString:@"Nag"];
+        || [className isEqualToString:@"IGTestFlightUpdateNagController"];
 }
 
 static void SCITraceRuntimeTarget(NSString *className, NSString *selectorName) {
@@ -45,8 +45,8 @@ static void SCITraceRuntimeTarget(NSString *className, NSString *selectorName) {
                    completion:(void (^)(void))completion {
     NSString *presentedClass = NSStringFromClass([viewControllerToPresent class]);
     if (SCITraceClassNameMatches(presentedClass)) {
-        NSLog(@"[SCInstaTrace] presenting controller=%@ from=%@ animated=%d",
-              presentedClass, NSStringFromClass([self class]), animated);
+        NSLog(@"[SCInsta] Suppressed beta update controller: %@", presentedClass);
+        return;
     }
     %orig;
 }

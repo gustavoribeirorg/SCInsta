@@ -1,6 +1,11 @@
 #import "../../Utils.h"
 #import "../../InstagramHeaders.h"
 
+%ctor {
+    NSLog(@"[SCInstaSearchDebug] startup no_recent_searches=%d",
+          [SCIUtils getBoolPref:@"no_recent_searches"]);
+}
+
 // Disable logging of searches at server-side
 %hook IGSearchEntityRouter
 - (id)initWithUserSession:(id)arg1 analyticsModule:(id)arg2 shouldAddToRecents:(BOOL)shouldAddToRecents {
@@ -14,35 +19,12 @@
 }
 %end
 
-// Most in-app search bars
+// Keep the store alive so existing history can still be read, but block writes.
 %hook IGRecentSearchStore
-- (id)initWithDiskManager:(id)arg1 recentSearchStoreConfiguration:(id)arg2 {
-    if ([SCIUtils getBoolPref:@"no_recent_searches"]) {
-        NSLog(@"[SCInsta] Disabling recent searches");
-
-        return nil;
-    }
-
-    return %orig;
-}
 - (BOOL)addItem:(id)arg1 {
     if ([SCIUtils getBoolPref:@"no_recent_searches"]) {
-        NSLog(@"[SCInsta] Disabling recent searches");
-
-        return nil;
-    }
-
-    return %orig;
-}
-%end
-
-// Recent dm message recipients search bar
-%hook IGDirectRecipientRecentSearchStorage
-- (id)initWithDiskManager:(id)arg1 directCache:(id)arg2 userStore:(id)arg3 currentUser:(id)arg4 featureSets:(id)arg5 {
-    if ([SCIUtils getBoolPref:@"no_recent_searches"]) {
-        NSLog(@"[SCInsta] Disabling recent searches");
-
-        return nil;
+        NSLog(@"[SCInstaSearchDebug] blocked recent-search store write");
+        return NO;
     }
 
     return %orig;

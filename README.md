@@ -1,6 +1,6 @@
 # SCInsta
 A feature-rich tweak for Instagram on iOS!\
-`Version v1.1.2` | `Tested on Instagram 459.0.0`
+`Version v1.1.3` | `Tested on Instagram 459.0.0`
 
 ---
 
