@@ -2,12 +2,37 @@
 #import "../../InstagramHeaders.h"
 #import <objc/message.h>
 
+static BOOL SCIShouldHideSuggestions(void) {
+    return [SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"];
+}
+
+static BOOL SCIIsSuggestionsClassName(NSString *name) {
+    if (!name.length) return NO;
+    return [name containsString:@"SuggestionsUnit"] ||
+           [name containsString:@"SuggestedUnit"] ||
+           [name containsString:@"SuggestedUser"] ||
+           [name containsString:@"ProfileChaining"] ||
+           [name containsString:@"AYMF"];
+}
+
+static BOOL SCIIsSuggestionsHScrollCell(UIView *cell) {
+    if (!cell) return NO;
+    SEL delegateSel = NSSelectorFromString(@"delegate");
+    if (![cell respondsToSelector:delegateSel]) return NO;
+    id delegate = ((id (*)(id, SEL))objc_msgSend)(cell, delegateSel);
+    if (!delegate) return NO;
+    return SCIIsSuggestionsClassName(NSStringFromClass([delegate class]));
+}
+
 static BOOL SCIIsSuggestedPeopleUnit(id object, NSUInteger depth) {
     if (!object || object == [NSNull null] || depth > 3) return NO;
     NSString *name = NSStringFromClass([object class]);
     if ([name containsString:@"SuggestionsUnitViewModel"] ||
         [name containsString:@"SuggestedUnitViewModel"] ||
         [name containsString:@"IGHScrollAYMFModel"] ||
+        [name containsString:@"IGProfileChainingModel"] ||
+        [name containsString:@"IGProfileChainingShimmerModel"] ||
+        [name containsString:@"ProfileChaining"] ||
         [name containsString:@"IGSuggestedUserInReelsModel"] ||
         [name containsString:@"IGDiscoverPeopleItemConfiguration"]) return YES;
 
@@ -163,13 +188,59 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
 %hook UIView
 - (void)didMoveToSuperview {
     %orig;
-    if (([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) && [NSStringFromClass(self.class) containsString:@"AYMF"]) {
+    if (SCIShouldHideSuggestions()) {
+        NSString *className = NSStringFromClass(self.class);
+        if ([className containsString:@"AYMF"] || [className containsString:@"ProfileChainingShimmer"]) {
+            self.hidden = YES;
+        }
+    }
+}
+- (void)setHidden:(BOOL)hidden {
+    if (SCIShouldHideSuggestions()) {
+        NSString *className = NSStringFromClass(self.class);
+        if ([className containsString:@"AYMF"] || [className containsString:@"ProfileChainingShimmer"]) {
+            %orig(YES);
+            return;
+        }
+    }
+    %orig(hidden);
+}
+%end
+
+// IGHScrollBannerCell and IGHScrollCollectionViewCell are shared horizontal
+// rail containers (including "Suggested for you" in IGProfileViewController).
+// Only hide instances whose delegate belongs to a suggestions/chaining rail so
+// unrelated carousels keep working normally.
+@interface IGHScrollBannerCell : UICollectionViewCell
+@end
+@interface IGHScrollCollectionViewCell : UICollectionViewCell
+@end
+
+%hook IGHScrollBannerCell
+- (void)layoutSubviews {
+    %orig;
+    if (SCIShouldHideSuggestions() && SCIIsSuggestionsHScrollCell(self)) {
         self.hidden = YES;
     }
 }
 - (void)setHidden:(BOOL)hidden {
-    NSString *className = NSStringFromClass(self.class);
-    if (([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) && [className containsString:@"AYMF"]) {
+    if (SCIShouldHideSuggestions() && SCIIsSuggestionsHScrollCell(self)) {
+        %orig(YES);
+        return;
+    }
+    %orig(hidden);
+}
+%end
+
+%hook IGHScrollCollectionViewCell
+- (void)layoutSubviews {
+    %orig;
+    if (SCIShouldHideSuggestions() && SCIIsSuggestionsHScrollCell(self)) {
+        self.hidden = YES;
+    }
+}
+- (void)setHidden:(BOOL)hidden {
+    if (SCIShouldHideSuggestions() && SCIIsSuggestionsHScrollCell(self)) {
         %orig(YES);
         return;
     }
@@ -214,38 +285,168 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
 %end
 
 // ListKit can retain an empty section controller even after its input model is
-// filtered. Return no rows and zero item size for the concrete suggestions
-// controllers so their title/See All rail cannot reserve vertical space.
+// filtered, or render an HScroll banner/container cell (IGHScrollBannerCell /
+// IGHScrollCollectionViewCell) with vertical insets. Collapse rows, sizes,
+// spacing, insets, and supplementary views for suggestions/chaining controllers.
 %hook _TtC17IGSuggestionsUnit34IGSuggestionsUnitSectionController
 - (NSInteger)numberOfItems {
-    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return 0;
+    if (SCIShouldHideSuggestions()) return 0;
     return %orig;
 }
 - (CGSize)sizeForItemAtIndex:(NSInteger)index {
-    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return CGSizeZero;
+    if (SCIShouldHideSuggestions()) return CGSizeZero;
     return %orig(index);
+}
+- (UIEdgeInsets)inset {
+    if (SCIShouldHideSuggestions()) return UIEdgeInsetsZero;
+    return %orig;
+}
+- (CGFloat)minimumLineSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGFloat)minimumInteritemSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (id)supplementaryViewSource {
+    if (SCIShouldHideSuggestions()) return nil;
+    return %orig;
 }
 %end
 
 %hook _TtC17IGSuggestionsUnit42IGSuggestionsUnitUserCardSectionController
 - (NSInteger)numberOfItems {
-    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return 0;
+    if (SCIShouldHideSuggestions()) return 0;
     return %orig;
 }
 - (CGSize)sizeForItemAtIndex:(NSInteger)index {
-    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return CGSizeZero;
+    if (SCIShouldHideSuggestions()) return CGSizeZero;
     return %orig(index);
+}
+- (UIEdgeInsets)inset {
+    if (SCIShouldHideSuggestions()) return UIEdgeInsetsZero;
+    return %orig;
+}
+- (CGFloat)minimumLineSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGFloat)minimumInteritemSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (id)supplementaryViewSource {
+    if (SCIShouldHideSuggestions()) return nil;
+    return %orig;
 }
 %end
 
 %hook IGHScrollAYMFSectionController
 - (NSInteger)numberOfItems {
-    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return 0;
+    if (SCIShouldHideSuggestions()) return 0;
     return %orig;
 }
 - (CGSize)sizeForItemAtIndex:(NSInteger)index {
-    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return CGSizeZero;
+    if (SCIShouldHideSuggestions()) return CGSizeZero;
     return %orig(index);
+}
+- (UIEdgeInsets)inset {
+    if (SCIShouldHideSuggestions()) return UIEdgeInsetsZero;
+    return %orig;
+}
+- (CGFloat)minimumLineSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGFloat)minimumInteritemSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (id)supplementaryViewSource {
+    if (SCIShouldHideSuggestions()) return nil;
+    return %orig;
+}
+%end
+
+%hook IGHScrollAYMFCellSectionController
+- (NSInteger)numberOfItems {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGSize)sizeForItemAtIndex:(NSInteger)index {
+    if (SCIShouldHideSuggestions()) return CGSizeZero;
+    return %orig(index);
+}
+- (UIEdgeInsets)inset {
+    if (SCIShouldHideSuggestions()) return UIEdgeInsetsZero;
+    return %orig;
+}
+- (CGFloat)minimumLineSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGFloat)minimumInteritemSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (id)supplementaryViewSource {
+    if (SCIShouldHideSuggestions()) return nil;
+    return %orig;
+}
+%end
+
+%hook IGProfileChainingSectionController
+- (NSInteger)numberOfItems {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGSize)sizeForItemAtIndex:(NSInteger)index {
+    if (SCIShouldHideSuggestions()) return CGSizeZero;
+    return %orig(index);
+}
+- (UIEdgeInsets)inset {
+    if (SCIShouldHideSuggestions()) return UIEdgeInsetsZero;
+    return %orig;
+}
+- (CGFloat)minimumLineSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGFloat)minimumInteritemSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (id)supplementaryViewSource {
+    if (SCIShouldHideSuggestions()) return nil;
+    return %orig;
+}
+%end
+
+%hook _TtC17IGProfileChaining41IGProfileChainingShimmerSectionController
+- (NSInteger)numberOfItems {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGSize)sizeForItemAtIndex:(NSInteger)index {
+    if (SCIShouldHideSuggestions()) return CGSizeZero;
+    return %orig(index);
+}
+- (UIEdgeInsets)inset {
+    if (SCIShouldHideSuggestions()) return UIEdgeInsetsZero;
+    return %orig;
+}
+- (CGFloat)minimumLineSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (CGFloat)minimumInteritemSpacing {
+    if (SCIShouldHideSuggestions()) return 0;
+    return %orig;
+}
+- (id)supplementaryViewSource {
+    if (SCIShouldHideSuggestions()) return nil;
+    return %orig;
 }
 %end
 %hook IGSundialFeedDataSource

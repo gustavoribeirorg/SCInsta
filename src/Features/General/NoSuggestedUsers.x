@@ -36,8 +36,15 @@
 
         if ([SCIUtils getBoolPref:@"no_suggested_users"]) {
             NSString *className = NSStringFromClass([obj class]);
-            if ([obj isKindOfClass:%c(IGProfileChainingModel)] || [className containsString:@"ProfileChaining"]) {
-                NSLog(@"[SCInsta] Hiding suggested users: profile header");
+            if ([obj isKindOfClass:%c(IGProfileChainingModel)] ||
+                [obj isKindOfClass:%c(IGProfileChainingShimmerModel)] ||
+                [obj isKindOfClass:%c(IGHScrollAYMFModel)] ||
+                [obj isKindOfClass:%c(IGDiscoverPeopleItemConfiguration)] ||
+                [className containsString:@"ProfileChaining"] ||
+                [className containsString:@"SuggestionsUnitViewModel"] ||
+                [className containsString:@"SuggestedUnitViewModel"] ||
+                [className containsString:@"AYMF"]) {
+                NSLog(@"[SCInsta] Hiding suggested users: profile header (%@)", className);
 
                 shouldHide = YES;
             }
