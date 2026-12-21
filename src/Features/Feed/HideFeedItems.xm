@@ -1,11 +1,47 @@
 #import "../../Utils.h"
 #import "../../InstagramHeaders.h"
+#import <objc/message.h>
+
+static BOOL SCIIsSuggestedPeopleUnit(id object, NSUInteger depth) {
+    if (!object || object == [NSNull null] || depth > 3) return NO;
+    NSString *name = NSStringFromClass([object class]);
+    if ([name containsString:@"SuggestionsUnitViewModel"] ||
+        [name containsString:@"SuggestedUnitViewModel"] ||
+        [name containsString:@"IGHScrollAYMFModel"] ||
+        [name containsString:@"IGSuggestedUserInReelsModel"] ||
+        [name containsString:@"IGDiscoverPeopleItemConfiguration"]) return YES;
+
+    if ([object isKindOfClass:[NSArray class]] || [object isKindOfClass:[NSSet class]]) {
+        for (id child in object) if (SCIIsSuggestedPeopleUnit(child, depth + 1)) return YES;
+        return NO;
+    }
+
+    for (NSString *key in @[@"model", @"item", @"unit", @"feedItem", @"viewModel", @"feedUnit", @"sectionModel", @"configuration"]) {
+        SEL getter = NSSelectorFromString(key);
+        if ([object respondsToSelector:getter]) {
+            id child = ((id (*)(id, SEL))objc_msgSend)(object, getter);
+            if (child && child != object && SCIIsSuggestedPeopleUnit(child, depth + 1)) return YES;
+        }
+    }
+    return NO;
+}
 
 static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
     NSArray *originalObjs = list;
     NSMutableArray *filteredObjs = [NSMutableArray arrayWithCapacity:[originalObjs count]];
 
     for (id obj in originalObjs) {
+        NSString *itemClassName = NSStringFromClass([obj class]);
+
+        // The suggestions rail is itself a Swift view model. Filtering its user
+        // cards leaves the section header, See All button, and layout spacing;
+        // remove the section model before list-kit builds that section.
+        if (([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) &&
+            SCIIsSuggestedPeopleUnit(obj, 0)) {
+            NSLog(@"[SCInsta] Removing suggested users section model %@", itemClassName);
+            continue;
+        }
+
         // Remove suggested posts
         if (isFeed && [SCIUtils getBoolPref:@"no_suggested_post"]) {
 
@@ -37,8 +73,9 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
             }
         }
         
-        // Remove suggested for you (accounts)
-        if ([SCIUtils getBoolPref:@"no_suggested_account"]) {
+        // Remove suggested users/accounts. Instagram 459 exposes these through
+        // AYMF models in the feed and dedicated suggested-user models in Reels.
+        if ([SCIUtils getBoolPref:@"no_suggested_account"] || [SCIUtils getBoolPref:@"no_suggested_users"]) {
             
             // Feed
             if (isFeed && [obj isKindOfClass:%c(IGHScrollAYMFModel)]) {
@@ -51,6 +88,13 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
             if ([obj isKindOfClass:%c(IGSuggestedUserInReelsModel)]) {
                 NSLog(@"[SCInsta] Hiding accounts suggested for you (reels)");
 
+                continue;
+            }
+
+            // Suggested account rows also appear in discovery and contextual feeds.
+            if ([obj isKindOfClass:%c(IGDiscoverPeopleItemConfiguration)] ||
+                [NSStringFromClass([obj class]) containsString:@"AYMF"]) {
+                NSLog(@"[SCInsta] Hiding suggested account row (%@)", NSStringFromClass([obj class]));
                 continue;
             }
         }
@@ -113,6 +157,26 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
     return [filteredObjs copy];
 }
 
+// AYMF surfaces are a family of views/controllers, and some feed routes do not
+// return the model through IGMainFeedListAdapterDataSource. Hide their view
+// instances too so the setting still applies when Instagram changes that route.
+%hook UIView
+- (void)didMoveToSuperview {
+    %orig;
+    if (([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) && [NSStringFromClass(self.class) containsString:@"AYMF"]) {
+        self.hidden = YES;
+    }
+}
+- (void)setHidden:(BOOL)hidden {
+    NSString *className = NSStringFromClass(self.class);
+    if (([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) && [className containsString:@"AYMF"]) {
+        %orig(YES);
+        return;
+    }
+    %orig(hidden);
+}
+%end
+
 // Suggested posts/reels
 %hook IGMainFeedListAdapterDataSource
 - (NSArray *)objectsForListAdapter:(id)arg1 {
@@ -132,6 +196,58 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
     return filteredObjs;
 }
 %end
+
+// Instagram 459 also exposes the main feed adapter as a Swift implementation.
+// Keep the same filtering on that runtime class in case it is the active path.
+%hook _TtC22IGMainFeedSwiftHelpers37IGMainFeedListAdapterDataSource_swift
+- (NSArray *)objectsForListAdapter:(id)arg1 {
+    NSArray *filteredObjs = removeItemsInList(%orig(arg1), YES);
+    if (filteredObjs.count <= 5) {
+        filteredObjs = [filteredObjs filteredArrayUsingPredicate:
+            [NSPredicate predicateWithBlock:^BOOL(id obj, NSDictionary *bindings) {
+                return ![obj isKindOfClass:%c(IGSpinnerLabelViewModel)];
+            }]
+        ];
+    }
+    return filteredObjs;
+}
+%end
+
+// ListKit can retain an empty section controller even after its input model is
+// filtered. Return no rows and zero item size for the concrete suggestions
+// controllers so their title/See All rail cannot reserve vertical space.
+%hook _TtC17IGSuggestionsUnit34IGSuggestionsUnitSectionController
+- (NSInteger)numberOfItems {
+    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return 0;
+    return %orig;
+}
+- (CGSize)sizeForItemAtIndex:(NSInteger)index {
+    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return CGSizeZero;
+    return %orig(index);
+}
+%end
+
+%hook _TtC17IGSuggestionsUnit42IGSuggestionsUnitUserCardSectionController
+- (NSInteger)numberOfItems {
+    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return 0;
+    return %orig;
+}
+- (CGSize)sizeForItemAtIndex:(NSInteger)index {
+    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return CGSizeZero;
+    return %orig(index);
+}
+%end
+
+%hook IGHScrollAYMFSectionController
+- (NSInteger)numberOfItems {
+    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return 0;
+    return %orig;
+}
+- (CGSize)sizeForItemAtIndex:(NSInteger)index {
+    if ([SCIUtils getBoolPref:@"no_suggested_users"] || [SCIUtils getBoolPref:@"no_suggested_account"]) return CGSizeZero;
+    return %orig(index);
+}
+%end
 %hook IGSundialFeedDataSource
 - (NSArray *)objectsForListAdapter:(id)arg1 {
     NSArray *filteredList = removeItemsInList(%orig, NO);
@@ -146,7 +262,7 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
 %end
 %hook IGContextualFeedViewController
 - (NSArray *)objectsForListAdapter:(id)arg1 {
-    if ([SCIUtils getBoolPref:@"hide_ads"]) {
+    if ([SCIUtils getBoolPref:@"hide_ads"] || [SCIUtils getBoolPref:@"no_suggested_account"] || [SCIUtils getBoolPref:@"no_suggested_users"]) {
         return removeItemsInList(%orig, NO);
     }
 
@@ -155,7 +271,7 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
 %end
 %hook IGVideoFeedViewController
 - (NSArray *)objectsForListAdapter:(id)arg1 {
-    if ([SCIUtils getBoolPref:@"hide_ads"]) {
+    if ([SCIUtils getBoolPref:@"hide_ads"] || [SCIUtils getBoolPref:@"no_suggested_account"] || [SCIUtils getBoolPref:@"no_suggested_users"]) {
         return removeItemsInList(%orig, NO);
     }
 
@@ -164,7 +280,7 @@ static NSArray *removeItemsInList(NSArray *list, BOOL isFeed) {
 %end
 %hook IGChainingFeedViewController
 - (NSArray *)objectsForListAdapter:(id)arg1 {
-    if ([SCIUtils getBoolPref:@"hide_ads"]) {
+    if ([SCIUtils getBoolPref:@"hide_ads"] || [SCIUtils getBoolPref:@"no_suggested_account"] || [SCIUtils getBoolPref:@"no_suggested_users"]) {
         return removeItemsInList(%orig, NO);
     }
 
