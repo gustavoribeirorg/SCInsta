@@ -3,8 +3,8 @@ Name: SCInsta
 Version: 1.1.5
 Architecture: iphoneos-arm
 Description: A feature-rich tweak for Instagram on iOS!
-Homepage: https://github.com/SoCuul/SCInsta
-Maintainer: SoCuul
+Homepage: https://github.com/gustavoribeirorg/SCInsta
+Maintainer: gustavoribeirorg
 Author: SoCuul
 Section: Tweaks
 Depends: mobilesubstrate

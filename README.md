@@ -5,11 +5,11 @@ A feature-rich tweak for Instagram on iOS!\
 ---
 
 > [!NOTE]
-> ⚙️ &nbsp;To modify SCInsta's settings, check out [this section below](https://github.com/SoCuul/SCInsta#Opening-Tweak-Settings) for help\
-> ❓ &nbsp;If you have any questions or need help with the tweak, visit the [Discussions](https://github.com/SoCuul/SCInsta/discussions) tab
+> ⚙️ &nbsp;To modify SCInsta's settings, check out [this section below](https://github.com/gustavoribeirorg/SCInsta#Opening-Tweak-Settings) for help\
+> ❓ &nbsp;If you have any questions or need help with the tweak, visit the [Discussions](https://github.com/gustavoribeirorg/SCInsta/discussions) tab
 >
-> ✨ &nbsp;If you have a feature request, [click here](https://github.com/SoCuul/SCInsta/issues/new/choose)\
-> 🐛 &nbsp;If you have a bug report, [click here](https://github.com/SoCuul/SCInsta/issues/new/choose)
+> ✨ &nbsp;If you have a feature request, [click here](https://github.com/gustavoribeirorg/SCInsta/issues/new/choose)\
+> 🐛 &nbsp;If you have a bug report, [click here](https://github.com/gustavoribeirorg/SCInsta/issues/new/choose)
 > 
 
 ---
@@ -17,8 +17,8 @@ A feature-rich tweak for Instagram on iOS!\
 # Installation
 >[!IMPORTANT]
 > Which type of device are you planning on installing this tweak on?
-> - Jailbroken/TrollStore device -> [Download pre-built tweak](https://github.com/SoCuul/SCInsta/releases/latest)
-> - Standard iOS device -> [Visit the wiki to create an IPA file](https://github.com/SoCuul/SCInsta/wiki/Building-IPA)
+> - Jailbroken/TrollStore device -> [Download pre-built tweak](https://github.com/gustavoribeirorg/SCInsta/releases/latest)
+> - Standard iOS device -> [Visit the wiki to create an IPA file](https://github.com/gustavoribeirorg/SCInsta/wiki/Building-IPA)
 
 # Features
 ### General
@@ -121,7 +121,7 @@ A feature-rich tweak for Instagram on iOS!\
 1. Install iOS 16.2 frameworks for theos
    1. [Click to download iOS SDKs](https://github.com/xybp888/iOS-SDKs/archive/refs/heads/master.zip)
    2. Unzip, then copy the `iPhoneOS16.2.sdk` folder into `~/theos/sdks`
-2. Clone SCInsta repo from GitHub: `git clone --recurse-submodules https://github.com/SoCuul/SCInsta`
+2. Clone SCInsta repo from GitHub: `git clone --recurse-submodules https://github.com/gustavoribeirorg/SCInsta`
 3. **For sideloading**: Download a decrypted Instagram IPA from a trusted source, making sure to rename it to `com.burbn.instagram.ipa`.
    Then create a folder called `packages` inside of the `SCInsta` folder, and move the Instagram IPA file into it. 
 
