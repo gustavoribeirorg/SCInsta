@@ -14,7 +14,7 @@
 ///////////////////////////////////////////////////////////
 
 // * Tweak version *
-NSString *SCIVersionString = @"v1.1.5";
+NSString *SCIVersionString = @"v1.1.6";
 
 // Variables that work across features
 BOOL dmVisualMsgsViewedButtonEnabled = false;

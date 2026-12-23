@@ -365,13 +365,39 @@ static void initDownloaders () {
 %new - (void)handleLongPress:(UILongPressGestureRecognizer *)sender {
     if (sender.state != UIGestureRecognizerStateBegan) return;
 
-    NSURL *videoUrl;
+    NSURL *videoUrl = nil;
 
-    IGStoryFullscreenSectionController *captionDelegate = self.captionDelegate;
-    if (captionDelegate) {
-        videoUrl = [SCIUtils getVideoUrlForMedia:captionDelegate.currentStoryItem];
+    // Instagram 459 exposes videoURLProvider and item directly on IGStoryVideoView,
+    // while captionDelegate is now IGStoryVideoViewCaptionDelegateImpl (no currentStoryItem).
+    SEL videoURLProviderSelector = NSSelectorFromString(@"videoURLProvider");
+    if ([self respondsToSelector:videoURLProviderSelector]) {
+        id urlProvider = ((id (*)(id, SEL))objc_msgSend)(self, videoURLProviderSelector);
+        SEL networkURLSelector = NSSelectorFromString(@"videoURLForCurrentNetworkConditions");
+        if ([urlProvider respondsToSelector:networkURLSelector]) {
+            videoUrl = ((id (*)(id, SEL))objc_msgSend)(urlProvider, networkURLSelector);
+        }
+        if (!videoUrl && [urlProvider respondsToSelector:@selector(allVideoURLs)]) {
+            NSSet<NSURL *> *videoURLs = ((id (*)(id, SEL))objc_msgSend)(urlProvider, @selector(allVideoURLs));
+            videoUrl = videoURLs.anyObject;
+        }
     }
-    else {
+
+    if (!videoUrl && [self respondsToSelector:@selector(item)]) {
+        id storyItem = ((id (*)(id, SEL))objc_msgSend)(self, @selector(item));
+        if ([storyItem respondsToSelector:@selector(video)]) {
+            videoUrl = [SCIUtils getVideoUrlForMedia:storyItem];
+        }
+    }
+
+    id captionDelegate = [self respondsToSelector:@selector(captionDelegate)] ? self.captionDelegate : nil;
+    if (!videoUrl && [captionDelegate respondsToSelector:@selector(currentStoryItem)]) {
+        id storyItem = ((id (*)(id, SEL))objc_msgSend)(captionDelegate, @selector(currentStoryItem));
+        if ([storyItem respondsToSelector:@selector(video)]) {
+            videoUrl = [SCIUtils getVideoUrlForMedia:storyItem];
+        }
+    }
+
+    if (!videoUrl && !captionDelegate) {
         // Direct messages video player
         id parentVC = [SCIUtils nearestViewControllerForView:self];
         if (!parentVC || ![parentVC isKindOfClass:%c(IGDirectVisualMessageViewerController)]) return;
