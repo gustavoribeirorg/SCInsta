@@ -17,6 +17,16 @@ static BOOL SCIShouldIgnoreLegacyHoldTouch(UITouch *touch, UIView *hostView) {
     UIView *view = touch.view;
     CGSize hostSize = hostView.bounds.size;
 
+    // Reserve the left and right edges for Instagram's native hold-for-2x-speed
+    // gesture on Reels, keeping center holds for pause-on-hold.
+    if (hostSize.width > 0) {
+        CGPoint location = [touch locationInView:hostView];
+        CGFloat edgeWidth = MIN(MAX(hostSize.width * 0.20, 64.0), 88.0);
+        if (location.x <= edgeWidth || location.x >= (hostSize.width - edgeWidth)) {
+            return YES;
+        }
+    }
+
     while (view && view != hostView) {
         if ([view isKindOfClass:[UIControl class]] || [view isKindOfClass:[UITextView class]]) {
             return YES;
